@@ -2,123 +2,219 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<title>Wärmediffusion</title>
+<title>Konvektion</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
   body {
-    background: #0a0a0f;
-    color: #c8c8d8;
+    background: #08080e;
+    color: #a0a0b8;
     font-family: 'Courier New', monospace;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     min-height: 100vh;
-    gap: 16px;
+    gap: 12px;
   }
 
   h1 {
-    font-size: 11px;
-    letter-spacing: 0.3em;
+    font-size: 10px;
+    letter-spacing: 0.4em;
     text-transform: uppercase;
-    color: #444460;
+    color: #303048;
   }
 
   #status {
-    font-size: 11px;
-    letter-spacing: 0.15em;
-    color: #444460;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: #303048;
+  }
+  #status.connected { color: #30c070; }
+  #status.error     { color: #c03030; }
+
+  #wrap {
+    position: relative;
+    width: 600px;
+    height: 600px;
   }
 
-  #status.connected { color: #40e080; }
-  #status.error     { color: #e04040; }
+  #heatmap {
+    position: absolute;
+    top: 0; left: 0;
+    width: 600px; height: 600px;
+    image-rendering: pixelated;
+  }
+
+  #arrows {
+    position: absolute;
+    top: 0; left: 0;
+    width: 600px; height: 600px;
+  }
 
   #info {
-    font-size: 11px;
+    font-size: 10px;
     letter-spacing: 0.1em;
-    color: #555570;
+    color: #404058;
     height: 14px;
   }
 
-  canvas {
-    image-rendering: pixelated;
-    border: 1px solid #1e1e2e;
+  #legend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: #303048;
+  }
+
+  #legend-bar {
+    width: 120px;
+    height: 6px;
+    border-radius: 2px;
   }
 </style>
 </head>
 <body>
 
-<h1>Wärmediffusion - 2D Gitter</h1>
+<h1>Wärmekonvektion - 2D</h1>
 <div id="status">Verbinde...</div>
-<canvas id="canvas" width="600" height="600"></canvas>
+
+<div id="wrap">
+  <canvas id="heatmap" width="600" height="600"></canvas>
+  <canvas id="arrows"  width="600" height="600"></canvas>
+</div>
+
 <div id="info">-</div>
+<div id="legend">
+  <span>kalt</span>
+  <canvas id="legend-bar" width="120" height="6"></canvas>
+  <span>warm</span>
+</div>
 
 <script>
-const canvas  = document.getElementById('canvas');
-const ctx     = canvas.getContext('2d');
-const status  = document.getElementById('status');
-const info    = document.getElementById('info');
+const heatmap = document.getElementById('heatmap');
+const arrowCanvas = document.getElementById('arrows');
+const hCtx  = heatmap.getContext('2d');
+const aCtx  = arrowCanvas.getContext('2d');
+const status = document.getElementById('status');
+const info   = document.getElementById('info');
 
-// Farbtabelle: schwarz -> dunkelblau -> blau -> cyan -> gelb -> rot -> weiß
-// Ähnlich wie "inferno" colormap
-function tempToColor(t) {
-  // t in [0, 1]
+// Colormap: schwarz -> lila -> rot -> orange -> gelb -> weiß (inferno-ähnlich)
+function tempToRGB(t) {
+  t = Math.max(0, Math.min(1, t));
   const stops = [
-    [0.00, [10,   10,  20]],
-    [0.15, [40,   10,  80]],
-    [0.30, [120,  20,  80]],
-    [0.50, [200,  60,  20]],
-    [0.70, [240, 140,  10]],
-    [0.85, [250, 210,  50]],
+    [0.00, [8,    8,   14]],
+    [0.15, [60,   10,  80]],
+    [0.30, [140,  20,  60]],
+    [0.50, [210,  60,  10]],
+    [0.70, [245, 150,  10]],
+    [0.87, [252, 220,  80]],
     [1.00, [255, 255, 240]],
   ];
-  t = Math.max(0, Math.min(1, t));
   let i = 0;
   while (i < stops.length - 2 && t > stops[i+1][0]) i++;
   const [t0, c0] = stops[i];
   const [t1, c1] = stops[i+1];
   const f = (t - t0) / (t1 - t0);
-  const r = Math.round(c0[0] + f * (c1[0] - c0[0]));
-  const g = Math.round(c0[1] + f * (c1[1] - c0[1]));
-  const b = Math.round(c0[2] + f * (c1[2] - c0[2]));
-  return [r, g, b];
+  return [
+    Math.round(c0[0] + f*(c1[0]-c0[0])),
+    Math.round(c0[1] + f*(c1[1]-c0[1])),
+    Math.round(c0[2] + f*(c1[2]-c0[2])),
+  ];
 }
 
-function drawGrid(grid) {
-  const N    = grid.length;
-  const size = canvas.width / N;
-  // Finde T_max für Normierung (T_min ist immer >= 0)
-  let tMax = 0;
-  for (let i = 0; i < N; i++)
-    for (let j = 0; j < N; j++)
-      if (grid[i][j] > tMax) tMax = grid[i][j];
-  if (tMax < 1) tMax = 1;
+// Legende einmalig zeichnen
+function drawLegend() {
+  const c = document.getElementById('legend-bar');
+  const ctx = c.getContext('2d');
+  const W = c.width;
+  for (let x = 0; x < W; x++) {
+    const [r,g,b] = tempToRGB(x / W);
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.fillRect(x, 0, 1, c.height);
+  }
+}
+drawLegend();
 
-  const imgData = ctx.createImageData(canvas.width, canvas.height);
+function drawHeatmap(grid) {
+  const N    = grid.length;
+  const size = heatmap.width / N;
+
+  const tMin = 0;
+  const tMax = 80;
+  const range = tMax - tMin;
+
+  const imgData = hCtx.createImageData(heatmap.width, heatmap.height);
   const d = imgData.data;
 
   for (let i = 0; i < N; i++) {
     for (let j = 0; j < N; j++) {
-      const t = grid[i][j] / tMax;
-      const [r, g, b] = tempToColor(t);
-      // i = Zeile (y), j = Spalte (x)
-      const x0 = Math.round(j * size);
-      const y0 = Math.round(i * size);
-      const x1 = Math.round((j+1) * size);
-      const y1 = Math.round((i+1) * size);
-      for (let py = y0; py < y1; py++) {
+      const t = (grid[i][j] - tMin) / range;
+      const [r,g,b] = tempToRGB(t);
+      const x0 = Math.round(j * size), y0 = Math.round(i * size);
+      const x1 = Math.round((j+1)*size), y1 = Math.round((i+1)*size);
+      for (let py = y0; py < y1; py++)
         for (let px = x0; px < x1; px++) {
-          const idx = (py * canvas.width + px) * 4;
-          d[idx]   = r;
-          d[idx+1] = g;
-          d[idx+2] = b;
-          d[idx+3] = 255;
+          const idx = (py * heatmap.width + px) * 4;
+          d[idx]=r; d[idx+1]=g; d[idx+2]=b; d[idx+3]=255;
         }
-      }
     }
   }
-  ctx.putImageData(imgData, 0, 0);
+  hCtx.putImageData(imgData, 0, 0);
+  return { tMin, tMax };
+}
+
+function drawArrows(arrows, N) {
+  aCtx.clearRect(0, 0, arrowCanvas.width, arrowCanvas.height);
+  const cellSize = arrowCanvas.width / N;
+
+  // Maximale Geschwindigkeit für Normierung
+  let vMax = 0;
+  for (const [,, vx, vy] of arrows) {
+    const mag = Math.sqrt(vx*vx + vy*vy);
+    if (mag > vMax) vMax = mag;
+  }
+  if (vMax < 0.001) return;
+
+  const maxLen = cellSize * 1.6;
+
+  for (const [i, j, vx, vy] of arrows) {
+    const mag = Math.sqrt(vx*vx + vy*vy);
+    if (mag < 0.01 * vMax) continue; // sehr kleine Vektoren überspringen
+
+    // Zentrum der Zelle in Pixeln
+    const cx = (j + 0.5) * cellSize;
+    const cy = (i + 0.5) * cellSize;
+
+    const len = (mag / vMax) * maxLen;
+    const dx = (vx / mag) * len;
+    const dy = (vy / mag) * len;
+
+    // Helligkeit proportional zur Magnitude
+    const alpha = 0.3 + 0.7 * (mag / vMax);
+
+    aCtx.strokeStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+    aCtx.lineWidth = 1;
+
+    // Pfeilschaft
+    aCtx.beginPath();
+    aCtx.moveTo(cx - dx*0.5, cy - dy*0.5);
+    aCtx.lineTo(cx + dx*0.5, cy + dy*0.5);
+    aCtx.stroke();
+
+    // Pfeilspitze
+    const headLen = Math.max(2, len * 0.35);
+    const angle = Math.atan2(dy, dx);
+    const a1 = angle + 2.5;
+    const a2 = angle - 2.5;
+    aCtx.beginPath();
+    aCtx.moveTo(cx + dx*0.5, cy + dy*0.5);
+    aCtx.lineTo(cx + dx*0.5 + headLen*Math.cos(a1), cy + dy*0.5 + headLen*Math.sin(a1));
+    aCtx.moveTo(cx + dx*0.5, cy + dy*0.5);
+    aCtx.lineTo(cx + dx*0.5 + headLen*Math.cos(a2), cy + dy*0.5 + headLen*Math.sin(a2));
+    aCtx.stroke();
+  }
 }
 
 function connect() {
@@ -131,24 +227,19 @@ function connect() {
 
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
-    drawGrid(msg.grid);
-    // T_max und T_min anzeigen
-    let tMin = Infinity, tMax = -Infinity;
-    for (const row of msg.grid)
-      for (const v of row) {
-        if (v < tMin) tMin = v;
-        if (v > tMax) tMax = v;
-      }
-    info.textContent = `t = ${msg.t.toFixed(1)}s   T_max = ${tMax.toFixed(2)}   T_min = ${tMin.toFixed(4)}`;
+    const N = msg.grid.length;
+    const { tMin, tMax } = drawHeatmap(msg.grid);
+    drawArrows(msg.arrows, N);
+    info.textContent = `t = ${msg.t.toFixed(1)}s   T_max = ${tMax.toFixed(2)}   T_min = ${tMin.toFixed(3)}`;
   };
 
   ws.onclose = () => {
-    status.textContent = 'Verbindung getrennt - lade neu um zu verbinden';
+    status.textContent = 'Getrennt - neu laden zum Verbinden';
     status.className = 'error';
   };
 
   ws.onerror = () => {
-    status.textContent = 'Fehler: Server nicht erreichbar (läuft sim_server.py?)';
+    status.textContent = 'Fehler: läuft sim_server.py?';
     status.className = 'error';
   };
 }
