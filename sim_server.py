@@ -14,7 +14,7 @@ NU = 0.02
 BETA = 0.25
 LAMBDA_RAD = 0.008
 PRESSURE_ITER = 200
-STEP_INTERVAL = 0.005
+STEP_INTERVAL = 0.001
 
 # Feuchte
 Q_BASE = 1
@@ -26,6 +26,10 @@ T_BODEN_MEAN = 60.0
 T_BODEN_AMP = 35.0
 
 GAMMA = 0.02  # adiabatischer Temperaturgradient pro Gitterzelle
+
+# Nach den Parametern:
+T_TOP = 10.0
+T_BG = np.linspace(T_TOP, T_BODEN_MEAN, NY)  # T_BG[0]=oben kalt, T_BG[-1]=unten warm
 
 # --- Zufälliges Bodenprofil (Breite NX) ---
 def make_boden(seed=42):
@@ -57,7 +61,8 @@ def init():
         q[i, :] = Q_BASE * frac  # linear von 0 oben bis Q_BASE unten
         T_approx = T_BODEN_MEAN * frac * 0.3
         q_sat_approx = Q_SAT_BASE * T_approx / T_BODEN_MEAN
-        q[i, :] = q_sat_approx * 0.5  # 50% der Sättigung - deutlich unter Schwelle
+        # In init():
+        q[i, :] = q_sat_approx * 0.3  # war 0.5
 
     T[-1, :] = boden
     return T, vx, vy, p, q, c, boden
@@ -142,11 +147,9 @@ def subtract_gradient(vx, vy, p):
 
 # --- Kondensation ---
 def condense(T, q, c):
-    q_sat = np.clip(Q_SAT_BASE * T / T_BODEN_MEAN, 0, 1)
+    # q_sat hängt von Höhe ab - oben kalt = leichter kondensieren
+    q_sat = np.clip(Q_SAT_BASE * T_BG[:, np.newaxis] / T_BODEN_MEAN, 0, 1)
     excess = np.maximum(q - q_sat, 0)
-    if excess.max() > 0:
-        idx = np.unravel_index(excess.argmax(), excess.shape)
-        print(f"Kondensation: i={idx[0]} excess={excess.max():.4f} q={q[idx]:.3f} q_sat={q_sat[idx]:.3f} T={T[idx]:.1f}")
     T_new = T + LATENT_HEAT * excess
     q_new = q - excess
     c_new = c + excess
@@ -209,7 +212,7 @@ def step(T, vx, vy, p, q, c, boden):
     # Schritt 12: Bodenrandbedingungen
     T[-1, :] = boden
     q_sat_boden = Q_SAT_BASE * boden / T_BODEN_MEAN
-    q[-1, :] = np.clip(q_sat_boden * 0.95, 0, 1)  # knapp unter Sättigung
+    q[-1, :] = np.clip(q_sat_boden * 0.6, 0, 1)  # 60% statt 95%
     c[-1, :] = 0.0
 
     # 13. Begrenzen
