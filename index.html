@@ -2,115 +2,123 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<title>Konvektion</title>
+<title>Atmosphäre</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
   body {
-    background: #08080e;
-    color: #a0a0b8;
+    background: #06080f;
+    color: #8090a8;
     font-family: 'Courier New', monospace;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     min-height: 100vh;
-    gap: 12px;
+    gap: 10px;
   }
 
   h1 {
-    font-size: 10px;
-    letter-spacing: 0.4em;
+    font-size: 9px;
+    letter-spacing: 0.5em;
     text-transform: uppercase;
-    color: #303048;
+    color: #1e2530;
   }
 
   #status {
-    font-size: 10px;
+    font-size: 9px;
     letter-spacing: 0.2em;
-    color: #303048;
+    color: #1e2530;
   }
-  #status.connected { color: #30c070; }
-  #status.error     { color: #c03030; }
+  #status.connected { color: #30b060; }
+  #status.error     { color: #b03030; }
 
   #wrap {
     position: relative;
-    width: 600px;
-    height: 600px;
+    width: 660px;
+    height: 660px;
   }
 
-  #heatmap {
+  #wrap canvas {
     position: absolute;
     top: 0; left: 0;
-    width: 600px; height: 600px;
-    image-rendering: pixelated;
+    width: 660px;
+    height: 660px;
   }
 
-  #arrows {
-    position: absolute;
-    top: 0; left: 0;
-    width: 600px; height: 600px;
-  }
+  #c-heat   { z-index: 1; image-rendering: pixelated; }
+  #c-clouds { z-index: 2; }
+  #c-arrows { z-index: 3; }
 
   #info {
-    font-size: 10px;
-    letter-spacing: 0.1em;
-    color: #404058;
-    height: 14px;
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    color: #2a3040;
+    height: 13px;
   }
 
   #legend {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 20px;
     font-size: 9px;
     letter-spacing: 0.15em;
-    color: #303048;
+    color: #2a3040;
   }
 
-  #legend-bar {
-    width: 120px;
-    height: 6px;
-    border-radius: 2px;
-  }
+  .leg-item { display: flex; align-items: center; gap: 6px; }
+  .leg-swatch { width: 24px; height: 6px; border-radius: 1px; }
 </style>
 </head>
 <body>
 
-<h1>Wärmekonvektion - 2D</h1>
+<h1>Atmosphärische Konvektion</h1>
 <div id="status">Verbinde...</div>
 
 <div id="wrap">
-  <canvas id="heatmap" width="600" height="600"></canvas>
-  <canvas id="arrows"  width="600" height="600"></canvas>
+  <canvas id="c-heat"   width="660" height="660"></canvas>
+  <canvas id="c-clouds" width="660" height="660"></canvas>
+  <canvas id="c-arrows" width="660" height="660"></canvas>
 </div>
 
 <div id="info">-</div>
+
 <div id="legend">
-  <span>kalt</span>
-  <canvas id="legend-bar" width="120" height="6"></canvas>
-  <span>warm</span>
+  <div class="leg-item">
+    <canvas class="leg-swatch" id="leg-temp" width="24" height="6"></canvas>
+    <span>Temperatur</span>
+  </div>
+  <div class="leg-item">
+    <div class="leg-swatch" style="background: rgba(220,235,255,0.7); border: 1px solid #2a3a50;"></div>
+    <span>Wolken</span>
+  </div>
+  <div class="leg-item">
+    <div class="leg-swatch" style="background: rgba(255,255,255,0.3);"></div>
+    <span>Strömung</span>
+  </div>
 </div>
 
 <script>
-const heatmap = document.getElementById('heatmap');
-const arrowCanvas = document.getElementById('arrows');
-const hCtx  = heatmap.getContext('2d');
-const aCtx  = arrowCanvas.getContext('2d');
-const status = document.getElementById('status');
-const info   = document.getElementById('info');
+const cHeat   = document.getElementById('c-heat');
+const cClouds = document.getElementById('c-clouds');
+const cArrows = document.getElementById('c-arrows');
+const hCtx    = cHeat.getContext('2d');
+const clCtx   = cClouds.getContext('2d');
+const aCtx    = cArrows.getContext('2d');
+const status  = document.getElementById('status');
+const info    = document.getElementById('info');
 
-// Colormap: schwarz -> lila -> rot -> orange -> gelb -> weiß (inferno-ähnlich)
+// Colormap: nacht-blau -> dunkelviolett -> orange -> gelb-weiß
 function tempToRGB(t) {
   t = Math.max(0, Math.min(1, t));
   const stops = [
-    [0.00, [8,    8,   14]],
-    [0.15, [60,   10,  80]],
-    [0.30, [140,  20,  60]],
-    [0.50, [210,  60,  10]],
-    [0.70, [245, 150,  10]],
-    [0.87, [252, 220,  80]],
-    [1.00, [255, 255, 240]],
+    [0.00, [6,   10,  20]],
+    [0.12, [20,  20,  60]],
+    [0.28, [80,  15,  60]],
+    [0.45, [180, 50,  10]],
+    [0.65, [230, 130,  5]],
+    [0.82, [248, 210, 60]],
+    [1.00, [255, 252, 230]],
   ];
   let i = 0;
   while (i < stops.length - 2 && t > stops[i+1][0]) i++;
@@ -124,52 +132,67 @@ function tempToRGB(t) {
   ];
 }
 
-// Legende einmalig zeichnen
+// Legende
 function drawLegend() {
-  const c = document.getElementById('legend-bar');
+  const c = document.getElementById('leg-temp');
   const ctx = c.getContext('2d');
-  const W = c.width;
-  for (let x = 0; x < W; x++) {
-    const [r,g,b] = tempToRGB(x / W);
+  for (let x = 0; x < 24; x++) {
+    const [r,g,b] = tempToRGB(x / 24);
     ctx.fillStyle = `rgb(${r},${g},${b})`;
-    ctx.fillRect(x, 0, 1, c.height);
+    ctx.fillRect(x, 0, 1, 6);
   }
 }
 drawLegend();
 
+// Heatmap
 function drawHeatmap(grid) {
-  const N    = grid.length;
-  const size = heatmap.width / N;
+  const N = grid.length;
+  const size = cHeat.width / N;
 
-  const tMin = 0;
-  const tMax = 80;
-  const range = tMax - tMin;
+  // Feste Skala: 0 bis 80
+  const tMin = 0, tMax = 80, range = 80;
 
-  const imgData = hCtx.createImageData(heatmap.width, heatmap.height);
+  const imgData = hCtx.createImageData(cHeat.width, cHeat.height);
   const d = imgData.data;
 
   for (let i = 0; i < N; i++) {
     for (let j = 0; j < N; j++) {
-      const t = (grid[i][j] - tMin) / range;
+      const t = Math.max(0, Math.min(1, (grid[i][j] - tMin) / range));
       const [r,g,b] = tempToRGB(t);
       const x0 = Math.round(j * size), y0 = Math.round(i * size);
       const x1 = Math.round((j+1)*size), y1 = Math.round((i+1)*size);
       for (let py = y0; py < y1; py++)
         for (let px = x0; px < x1; px++) {
-          const idx = (py * heatmap.width + px) * 4;
+          const idx = (py * cHeat.width + px) * 4;
           d[idx]=r; d[idx+1]=g; d[idx+2]=b; d[idx+3]=255;
         }
     }
   }
   hCtx.putImageData(imgData, 0, 0);
-  return { tMin, tMax };
 }
 
-function drawArrows(arrows, N) {
-  aCtx.clearRect(0, 0, arrowCanvas.width, arrowCanvas.height);
-  const cellSize = arrowCanvas.width / N;
+// Wolken
+function drawClouds(clouds) {
+  const N = clouds.length;
+  clCtx.clearRect(0, 0, cClouds.width, cClouds.height);
+  const size = cClouds.width / N;
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const v = clouds[i][j];
+      if (v < 0.01) continue;
+      const alpha = Math.min(v * 5, 0.9);
+      clCtx.fillStyle = `rgba(210,228,255,${alpha.toFixed(2)})`;
+      clCtx.fillRect(Math.round(j*size), Math.round(i*size),
+                     Math.round(size)+1, Math.round(size)+1);
+    }
+  }
+}
 
-  // Maximale Geschwindigkeit für Normierung
+// Pfeile
+function drawArrows(arrows, N) {
+  aCtx.clearRect(0, 0, cArrows.width, cArrows.height);
+  const cellSize = cArrows.width / N;
+
   let vMax = 0;
   for (const [,, vx, vy] of arrows) {
     const mag = Math.sqrt(vx*vx + vy*vy);
@@ -177,42 +200,36 @@ function drawArrows(arrows, N) {
   }
   if (vMax < 0.001) return;
 
-  const maxLen = cellSize * 1.6;
+  const maxLen = cellSize * 1.8;
 
   for (const [i, j, vx, vy] of arrows) {
     const mag = Math.sqrt(vx*vx + vy*vy);
-    if (mag < 0.01 * vMax) continue; // sehr kleine Vektoren überspringen
+    if (mag < 0.03 * vMax) continue;
 
-    // Zentrum der Zelle in Pixeln
     const cx = (j + 0.5) * cellSize;
     const cy = (i + 0.5) * cellSize;
-
     const len = (mag / vMax) * maxLen;
     const dx = (vx / mag) * len;
     const dy = (vy / mag) * len;
-
-    // Helligkeit proportional zur Magnitude
-    const alpha = 0.3 + 0.7 * (mag / vMax);
+    const alpha = 0.2 + 0.5 * (mag / vMax);
 
     aCtx.strokeStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
-    aCtx.lineWidth = 1;
+    aCtx.lineWidth = 0.8;
 
-    // Pfeilschaft
     aCtx.beginPath();
     aCtx.moveTo(cx - dx*0.5, cy - dy*0.5);
     aCtx.lineTo(cx + dx*0.5, cy + dy*0.5);
     aCtx.stroke();
 
-    // Pfeilspitze
-    const headLen = Math.max(2, len * 0.35);
+    const headLen = Math.max(2, len * 0.3);
     const angle = Math.atan2(dy, dx);
-    const a1 = angle + 2.5;
-    const a2 = angle - 2.5;
     aCtx.beginPath();
     aCtx.moveTo(cx + dx*0.5, cy + dy*0.5);
-    aCtx.lineTo(cx + dx*0.5 + headLen*Math.cos(a1), cy + dy*0.5 + headLen*Math.sin(a1));
+    aCtx.lineTo(cx + dx*0.5 + headLen*Math.cos(angle+2.5),
+                cy + dy*0.5 + headLen*Math.sin(angle+2.5));
     aCtx.moveTo(cx + dx*0.5, cy + dy*0.5);
-    aCtx.lineTo(cx + dx*0.5 + headLen*Math.cos(a2), cy + dy*0.5 + headLen*Math.sin(a2));
+    aCtx.lineTo(cx + dx*0.5 + headLen*Math.cos(angle-2.5),
+                cy + dy*0.5 + headLen*Math.sin(angle-2.5));
     aCtx.stroke();
   }
 }
@@ -228,13 +245,20 @@ function connect() {
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
     const N = msg.grid.length;
-    const { tMin, tMax } = drawHeatmap(msg.grid);
+
+    drawHeatmap(msg.grid);
+    drawClouds(msg.clouds);
     drawArrows(msg.arrows, N);
-    info.textContent = `t = ${msg.t.toFixed(1)}s   T_max = ${tMax.toFixed(2)}   T_min = ${tMin.toFixed(3)}`;
+
+    let tMax = 0, cloudTotal = 0;
+    for (const row of msg.grid) for (const v of row) if (v > tMax) tMax = v;
+    for (const row of msg.clouds) for (const v of row) cloudTotal += v;
+
+    info.textContent = `t = ${msg.t.toFixed(1)}s   dt = ${msg.dt}   T_max = ${tMax.toFixed(1)}   Wolken = ${cloudTotal.toFixed(3)}`;
   };
 
   ws.onclose = () => {
-    status.textContent = 'Getrennt - neu laden zum Verbinden';
+    status.textContent = 'Getrennt';
     status.className = 'error';
   };
 
