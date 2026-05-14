@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wärmekonvektion - Dokumentation</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Sans:wght@300;400;600&display=swap');
+
+  :root {
+    --bg:        #0b0c10;
+    --bg2:       #111318;
+    --bg3:       #181a20;
+    --border:    #1e2028;
+    --muted:     #3a3d4a;
+    --text:      #c8cad4;
+    --text-dim:  #6b6e7e;
+    --accent:    #e8724a;
+    --accent2:   #5bc8f5;
+    --accent3:   #a0e080;
+    --yellow:    #f0c060;
+    --mono:      'IBM Plex Mono', monospace;
+    --sans:      'IBM Plex Sans', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-weight: 300;
+    font-size: 15px;
+    line-height: 1.75;
+  }
+
+  /* Layout */
+  .layout {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    min-height: 100vh;
+  }
+
+  /* Sidebar */
+  nav {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    padding: 40px 0;
+  }
+
+  nav .logo {
+    padding: 0 24px 32px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--accent);
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+
+  nav a {
+    display: block;
+    padding: 6px 24px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+    text-decoration: none;
+    transition: color 0.15s, border-left 0.15s;
+    border-left: 2px solid transparent;
+  }
+
+  nav a:hover {
+    color: var(--text);
+    border-left-color: var(--muted);
+  }
+
+  nav .nav-section {
+    padding: 16px 24px 4px;
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* Main content */
+  main {
+    max-width: 860px;
+    padding: 60px 64px 120px;
+  }
+
+  /* Header */
+  .doc-header {
+    margin-bottom: 72px;
+    padding-bottom: 40px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .doc-header .tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .doc-header h1 {
+    font-size: 36px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: #e8eaf0;
+    line-height: 1.2;
+    margin-bottom: 16px;
+  }
+
+  .doc-header p {
+    color: var(--text-dim);
+    max-width: 560px;
+    font-size: 14px;
+  }
+
+  /* Sections */
+  section {
+    margin-bottom: 72px;
+  }
+
+  h2 {
+    font-size: 11px;
+    font-family: var(--mono);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--accent2);
+    margin-bottom: 24px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  h3 {
+    font-size: 17px;
+    font-weight: 600;
+    color: #dde0ea;
+    margin: 32px 0 12px;
+    letter-spacing: -0.01em;
+  }
+
+  h4 {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent3);
+    margin: 24px 0 8px;
+    letter-spacing: 0.05em;
+  }
+
+  p { margin-bottom: 12px; color: var(--text); }
+
+  /* Formula blocks */
+  .formula {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 20px 24px;
+    margin: 20px 0;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--yellow);
+    line-height: 2;
+    overflow-x: auto;
+  }
+
+  .formula .comment {
+    color: var(--text-dim);
+    font-style: italic;
+  }
+
+  /* Code blocks */
+  pre {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent2);
+    padding: 20px 24px;
+    margin: 20px 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.7;
+    overflow-x: auto;
+    color: #a8d8f0;
+  }
+
+  .kw  { color: #c792ea; }
+  .fn  { color: #82aaff; }
+  .str { color: #c3e88d; }
+  .cm  { color: var(--text-dim); font-style: italic; }
+  .num { color: #f78c6c; }
+  .var { color: #eeffff; }
+
+  /* Inline code */
+  code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    padding: 1px 6px;
+    border-radius: 2px;
+    color: var(--accent2);
+  }
+
+  /* Info boxes */
+  .box {
+    padding: 16px 20px;
+    margin: 20px 0;
+    border-radius: 2px;
+    font-size: 13px;
+  }
+
+  .box-approx {
+    background: #1a1a2e;
+    border: 1px solid #2a2a5e;
+    border-left: 3px solid #6060c0;
+    color: #9090d0;
+  }
+
+  .box-warn {
+    background: #1e1a10;
+    border: 1px solid #3a2e10;
+    border-left: 3px solid var(--yellow);
+    color: #b0901a;
+  }
+
+  .box-phys {
+    background: #101e14;
+    border: 1px solid #1a3020;
+    border-left: 3px solid var(--accent3);
+    color: #70a878;
+  }
+
+  .box strong {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 4px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  /* Parameter table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+    font-size: 13px;
+  }
+
+  th {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    text-align: left;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  td:first-child { font-family: var(--mono); font-size: 12px; color: var(--accent2); }
+  td:nth-child(2) { color: var(--yellow); font-family: var(--mono); font-size: 12px; }
+  td:last-child { color: var(--text-dim); }
+
+  tr:hover td { background: var(--bg3); }
+
+  /* Step list */
+  .steps { counter-reset: step; list-style: none; margin: 20px 0; }
+  .steps li {
+    counter-increment: step;
+    padding: 14px 16px 14px 52px;
+    position: relative;
+    border-bottom: 1px solid var(--border);
+  }
+  .steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 16px;
+    top: 14px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    background: var(--bg3);
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+  }
+  .steps li strong { color: #dde0ea; }
+  .steps li .formula { margin: 8px 0 0; }
+
+  /* Coupling diagram */
+  .coupling {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    align-items: center;
+    gap: 0;
+    margin: 24px 0;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .coupling .node {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    padding: 14px;
+    text-align: center;
+    color: var(--yellow);
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .coupling .arrow {
+    text-align: center;
+    color: var(--accent);
+    font-size: 18px;
+    padding: 0 8px;
+  }
+
+  .coupling .label {
+    font-size: 9px;
+    color: var(--text-dim);
+    text-align: center;
+    margin-top: 4px;
+    letter-spacing: 0.1em;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--muted); }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<!-- Sidebar -->
+<nav>
+  <div class="logo">sim_server.py<br>Dokumentation</div>
+
+  <div class="nav-section">Übersicht</div>
+  <a href="#physik">Physikalisches Modell</a>
+  <a href="#gleichgewicht">Drei Gleichungen</a>
+  <a href="#naeherungen">Näherungen</a>
+
+  <div class="nav-section">Funktionen</div>
+  <a href="#init">init()</a>
+  <a href="#diffuse">diffuse()</a>
+  <a href="#advect">advect()</a>
+  <a href="#self-advect">self_advect()</a>
+  <a href="#cfl">cfl_dt()</a>
+  <a href="#pressure">pressure_solve()</a>
+  <a href="#subtract">subtract_gradient()</a>
+  <a href="#step">step()</a>
+  <a href="#websocket">WebSocket</a>
+
+  <div class="nav-section">Referenz</div>
+  <a href="#parameter">Parameter</a>
+  <a href="#stabilitaet">Stabilität</a>
+</nav>
+
+<!-- Main -->
+<main>
+
+  <div class="doc-header">
+    <div class="tag">Technische Dokumentation</div>
+    <h1>2D Wärmekonvektion<br>Simulation</h1>
+    <p>Physik, numerische Näherungen und Python-Implementierung einer inkompressiblen Konvektionsströmung mit Druckkorrektur.</p>
+  </div>
+
+  <!-- Physikalisches Modell -->
+  <section id="physik">
+    <h2>Physikalisches Modell</h2>
+
+    <p>Die Simulation modelliert ein zweidimensionales inkompressibles Fluid in einem geschlossenen Behälter. Eine lokale Wärmequelle erzeugt Auftrieb, der Strömung antreibt, die wiederum Wärme transportiert - eine geschlossene Rückkopplungsschleife.</p>
+
+    <div class="coupling">
+      <div>
+        <div class="node">T</div>
+        <div class="label">Temperatur</div>
+      </div>
+      <div class="arrow">→</div>
+      <div>
+        <div class="node">v</div>
+        <div class="label">Geschwindigkeit</div>
+      </div>
+      <div class="arrow">→</div>
+      <div>
+        <div class="node">p</div>
+        <div class="label">Druck</div>
+      </div>
+    </div>
+
+    <p>T treibt v über Auftrieb. v transportiert T über Advektion. p ist kein eigenständiges Feld, sondern der Lagrange-Multiplikator der die Inkompressibilität erzwingt - er wird aus v berechnet, nicht integriert.</p>
+
+    <div class="box box-phys">
+      <strong>Koordinatensystem</strong>
+      Array-Zeile 0 ist oben im Bild, Zeile N-1 unten. Positive vy-Richtung zeigt nach unten (Zeilenindex nimmt zu). Auftrieb nach oben entspricht daher negativem vy.
+    </div>
+  </section>
+
+  <!-- Drei Gleichungen -->
+  <section id="gleichgewicht">
+    <h2>Die drei gekoppelten Gleichungen</h2>
+
+    <h3>1. Temperaturgleichung</h3>
+    <p>Herkunft: Energieerhaltung. Temperaturänderung einer Zelle durch zwei Mechanismen:</p>
+    <div class="formula">
+      ∂T/∂t = α·∇²T  -  v·∇T<br>
+      <span class="comment">         Diffusion   Advektion</span>
+    </div>
+    <p><strong>Diffusionsterm</strong> <code>α·∇²T</code>: Wärme fließt von warm nach kalt durch Molekülkontakt (Fourier'sches Gesetz). Der Laplace-Operator <code>∇²T</code> misst die Krümmung des Temperaturprofils - eine Zelle die wärmer als ihre Nachbarn ist gibt Wärme ab.</p>
+    <p><strong>Advektionsterm</strong> <code>-v·∇T</code>: Strömung trägt Temperatur passiv mit. <code>∇T</code> ist der Temperaturgradient, <code>v·∇T</code> seine Komponente entlang der Strömungsrichtung.</p>
+
+    <h3>2. Impulsgleichung (Navier-Stokes)</h3>
+    <p>Herkunft: Newtons zweites Gesetz für ein Fluidelement - Summe aller Kräfte pro Masse:</p>
+    <div class="formula">
+      ∂v/∂t = ν·∇²v  -  (v·∇)v  -  ∇p  +  F(T)<br>
+      <span class="comment">         Viskosität  Selbstadv.  Druck   Auftrieb</span>
+    </div>
+    <p><strong>Viskosität</strong> <code>ν·∇²v</code>: Impuls diffundiert genau wie Wärme. Zellen mit hoher Geschwindigkeit geben Impuls an langsamere Nachbarn ab. Mathematisch identisch mit der Wärmediffusion.</p>
+    <p><strong>Selbstadvektion</strong> <code>-(v·∇)v</code>: Strömung transportiert sich selbst mit. Nichtlinearer Term - Ursache von Turbulenz und Wirbelkaskaden.</p>
+    <p><strong>Druckgradient</strong> <code>-∇p</code>: Fluid fließt von hohem zu niedrigem Druck.</p>
+    <p><strong>Auftrieb</strong> <code>F(T)</code>: Nur in y-Richtung. Warme Zellen steigen, kalte sinken.</p>
+
+    <h3>3. Inkompressibilität</h3>
+    <p>Keine Zeitentwicklungsgleichung - eine Zwangsbedingung die zu jedem Zeitpunkt erfüllt sein muss:</p>
+    <div class="formula">
+      ∇·v = 0<br>
+      <span class="comment">d.h.: ∂vx/∂x + ∂vy/∂y = 0</span>
+    </div>
+    <p>Was in eine Zelle hineinfließt muss herausfließen. Diese Bedingung zwingt aufsteigende Strömung seitlich auszuweichen - sie schließt den Konvektionswirbel.</p>
+  </section>
+
+  <!-- Näherungen -->
+  <section id="naeherungen">
+    <h2>Näherungen</h2>
+
+    <h3>Boussinesq-Näherung</h3>
+    <p>Vollständige Fluiddynamik koppelt Dichte, Druck und Temperatur stark. Boussinesq vereinfacht: Dichte ist überall konstant <code>ρ₀</code> - außer im Auftriebsterm. Dort gilt:</p>
+    <div class="formula">
+      ρ(T) = ρ₀ · (1 - β·(T - T₀))<br>
+      <br>
+      F_y = -g·β·(T - T_mean)  →  vy -= β·(T - T_mean)·dt
+    </div>
+    <p>Gültig solange Temperaturdifferenzen klein relativ zur absoluten Temperatur sind. Eliminiert Schallwellen aus dem System und erlaubt größere Zeitschritte.</p>
+
+    <h3>Explizites Euler-Verfahren (Zeitintegration)</h3>
+    <p>Die kontinuierliche Zeitableitung wird durch finite Differenz vorwärts approximiert:</p>
+    <div class="formula">
+      ∂T/∂t ≈ (T(t+dt) - T(t)) / dt<br>
+      <br>
+      → T(t+dt) = T(t) + dt · RHS(t)
+    </div>
+    <p>Einfach, aber bedingt stabil. Erfordert das CFL-Kriterium.</p>
+
+    <h3>Finite Differenzen (Raumdiskretisierung)</h3>
+    <div class="formula">
+      ∂²T/∂x² ≈ (T[i,j-1] - 2·T[i,j] + T[i,j+1]) / dx²<br>
+      <br>
+      ∂T/∂x  ≈ (T[i,j+1] - T[i,j-1]) / (2·dx)  <span class="comment">(zentral)</span>
+    </div>
+
+    <div class="box box-approx">
+      <strong>Näherungsfehler</strong>
+      Zweite Ableitung: Fehler O(dx²). Zentrale erste Ableitung: Fehler O(dx²). Zeitintegration (explizit Euler): Fehler O(dt). Das limitierende Glied ist der Zeitschritt.
+    </div>
+  </section>
+
+  <!-- init() -->
+  <section id="init">
+    <h2>init()</h2>
+    <h3>Startzustand</h3>
+    <p>Initialisiert vier NxN-Arrays mit Nullen. Setzt einen einzelnen Hotspot unten in der Mitte auf T=80.</p>
+    <pre><span class="kw">def</span> <span class="fn">init</span>():
+    T  = np.zeros((GRID_N, GRID_N))
+    vx = np.zeros((GRID_N, GRID_N))
+    vy = np.zeros((GRID_N, GRID_N))
+    p  = np.zeros((GRID_N, GRID_N))
+    T[GRID_N - <span class="num">4</span>, GRID_N // <span class="num">2</span>] = <span class="num">80.0</span>
+    <span class="kw">return</span> T, vx, vy, p</pre>
+    <p>Der Hotspot sitzt 4 Zeilen über dem unteren Rand (nicht direkt am Rand, damit Diffusion ungehindert nach unten arbeiten kann). <code>vy</code> ist positiv nach unten - Auftrieb erzeugt negatives <code>vy</code>.</p>
+  </section>
+
+  <!-- diffuse() -->
+  <section id="diffuse">
+    <h2>diffuse(F, coeff, dt)</h2>
+    <h3>Wärme- und Impulsdiffusion</h3>
+    <p>Implementiert den diskreten Laplace-Operator für ein beliebiges Skalar- oder Vektorkomponentenfeld F. Wird für T (mit <code>coeff=ALPHA</code>) und für vx, vy (mit <code>coeff=NU</code>) aufgerufen.</p>
+
+    <h4>Physik</h4>
+    <div class="formula">
+      ∂F/∂t = coeff · ∇²F
+    </div>
+
+    <h4>Diskretisierung</h4>
+    <p>Der Laplace-Operator in 2D mit zentralen Differenzen und <code>dx=dy=1</code>:</p>
+    <div class="formula">
+      ∇²F[i,j] = F[i-1,j] + F[i+1,j] + F[i,j-1] + F[i,j+1] - 4·F[i,j]
+    </div>
+
+    <h4>NumPy-Implementierung</h4>
+    <p>Statt einer Schleife über jede Zelle verschiebt NumPy das gesamte Array um eine Position - alle Zellen werden parallel berechnet:</p>
+    <pre>F_new[<span class="num">1</span>:<span class="num">-1</span>, <span class="num">1</span>:<span class="num">-1</span>] = (
+    F[<span class="num">1</span>:<span class="num">-1</span>, <span class="num">1</span>:<span class="num">-1</span>]
+    + coeff * dt / DX**<span class="num">2</span> * (
+        F[<span class="num">0</span>:<span class="num">-2</span>, <span class="num">1</span>:<span class="num">-1</span>]   <span class="cm"># oben:   i-1</span>
+      + F[<span class="num">2</span>:,   <span class="num">1</span>:<span class="num">-1</span>]   <span class="cm"># unten:  i+1</span>
+      + F[<span class="num">1</span>:<span class="num">-1</span>, <span class="num">0</span>:<span class="num">-2</span>]   <span class="cm"># links:  j-1</span>
+      + F[<span class="num">1</span>:<span class="num">-1</span>, <span class="num">2</span>:  ]   <span class="cm"># rechts: j+1</span>
+      - <span class="num">4</span> * F[<span class="num">1</span>:<span class="num">-1</span>, <span class="num">1</span>:<span class="num">-1</span>]
+    )
+)</pre>
+
+    <h4>Randbedingung (Neumann)</h4>
+    <p>Wärmefluss am Rand = 0. Randزellen kopieren den Wert ihres inneren Nachbarn - die Normalableitung am Rand ist damit null:</p>
+    <pre>F_new[<span class="num">0</span>, :]  = F_new[<span class="num">1</span>, :]   <span class="cm"># oberer Rand</span>
+F_new[<span class="num">-1</span>, :] = F_new[<span class="num">-2</span>, :]  <span class="cm"># unterer Rand</span>
+F_new[:, <span class="num">0</span>]  = F_new[:, <span class="num">1</span>]   <span class="cm"># linker Rand</span>
+F_new[:, <span class="num">-1</span>] = F_new[:, <span class="num">-2</span>]  <span class="cm"># rechter Rand</span></pre>
+
+    <h4>Stabilitätsbedingung</h4>
+    <div class="formula">
+      dt &lt; dx² / (4·coeff)  <span class="comment">(2D, 4 Nachbarn)</span>
+    </div>
+    <p>Bei <code>coeff=ALPHA=0.1, dx=1</code>: dt &lt; 2.5. Bei <code>coeff=NU=0.02</code>: dt &lt; 12.5. Die Diffusion ist unkritisch - CFL für die Advektion ist der bindende Constraint.</p>
+  </section>
+
+  <!-- advect() -->
+  <section id="advect">
+    <h2>advect(F, vx, vy, dt)</h2>
+    <h3>Semi-Lagrange Advektion</h3>
+    <p>Transportiert ein Feld F mit der Strömung (vx, vy). Wird für T und für die Geschwindigkeitskomponenten selbst verwendet.</p>
+
+    <h4>Physik</h4>
+    <div class="formula">
+      ∂F/∂t = -v·∇F
+    </div>
+
+    <h4>Semi-Lagrange Methode</h4>
+    <p>Statt vorwärts zu fragen "wohin fließt F von hier?", wird rückwärts gefragt: "woher kam das Fluid das jetzt bei (i,j) ist?"</p>
+    <p>Für jede Zelle (i,j) wird die Stromlinie um dt rückverfolgt:</p>
+    <div class="formula">
+      src = (i, j) - dt · v(i,j) / dx
+    </div>
+    <p>Der neue Wert von F bei (i,j) ist der interpolierte alte Wert an der Quellposition <code>src</code>.</p>
+
+    <h4>Bilineare Interpolation</h4>
+    <p>Die Quellposition liegt im Allgemeinen zwischen Gitterpunkten. Bilineare Interpolation aus den vier umgebenden Zellen:</p>
+    <div class="formula">
+      F_new = (1-dr)·(1-dc)·F[r0,c0] + (1-dr)·dc·F[r0,c1]<br>
+            +    dr ·(1-dc)·F[r1,c0] +    dr ·dc·F[r1,c1]
+    </div>
+    <p>wobei <code>dr, dc</code> die subzelligen Abstände sind (<code>src - floor(src)</code>).</p>
+
+    <pre><span class="cm"># Gitterkoordinaten aller Zellen</span>
+rows, cols = np.meshgrid(np.arange(N), np.arange(N), indexing=<span class="str">'ij'</span>)
+
+<span class="cm"># Quellpositionen (vektorisiert über alle Zellen)</span>
+src_row = np.clip(rows - dt * vy / DX, <span class="num">0</span>, N - <span class="num">1.001</span>)
+src_col = np.clip(cols - dt * vx / DX, <span class="num">0</span>, N - <span class="num">1.001</span>)
+
+<span class="cm"># Ganzzahlige Nachbarn + subzellige Abstände</span>
+r0 = src_row.astype(<span class="fn">int</span>);  r1 = np.clip(r0 + <span class="num">1</span>, <span class="num">0</span>, N-<span class="num">1</span>)
+c0 = src_col.astype(<span class="fn">int</span>);  c1 = np.clip(c0 + <span class="num">1</span>, <span class="num">0</span>, N-<span class="num">1</span>)
+dr = src_row - r0;  dc = src_col - c0</pre>
+
+    <div class="box box-approx">
+      <strong>Eigenschaft</strong>
+      Semi-Lagrange ist unbedingt stabil - keine CFL-Bedingung für die Advektion selbst. Nachteil: leicht numerisch diffusiv (erster Ordnung in dt), kleine Strukturen werden etwas geglättet.
+    </div>
+  </section>
+
+  <!-- self_advect() -->
+  <section id="self-advect">
+    <h2>self_advect(vx, vy, dt)</h2>
+    <h3>Nichtlineare Selbstadvektion</h3>
+    <p>Implementiert den Term <code>(v·∇)v</code> - Strömung transportiert sich selbst. Dieser Term ist verantwortlich für Turbulenz.</p>
+
+    <h4>Physik</h4>
+    <div class="formula">
+      (v·∇)vx = vx·∂vx/∂x + vy·∂vx/∂y<br>
+      (v·∇)vy = vx·∂vy/∂x + vy·∂vy/∂y
+    </div>
+
+    <h4>Diskretisierung mit zentralen Differenzen</h4>
+    <pre>dvx_dx = (vx[<span class="num">1</span>:<span class="num">-1</span>, <span class="num">2</span>:] - vx[<span class="num">1</span>:<span class="num">-1</span>, <span class="num">0</span>:<span class="num">-2</span>]) / (<span class="num">2</span>*DX)
+dvx_dy = (vx[<span class="num">2</span>:, <span class="num">1</span>:<span class="num">-1</span>]  - vx[<span class="num">0</span>:<span class="num">-2</span>, <span class="num">1</span>:<span class="num">-1</span>]) / (<span class="num">2</span>*DX)
+
+vx_new[<span class="num">1</span>:<span class="num">-1</span>,<span class="num">1</span>:<span class="num">-1</span>] -= dt * (vx[<span class="num">1</span>:<span class="num">-1</span>,<span class="num">1</span>:<span class="num">-1</span>] * dvx_dx
+                            + vy[<span class="num">1</span>:<span class="num">-1</span>,<span class="num">1</span>:<span class="num">-1</span>] * dvx_dy)</pre>
+
+    <div class="box box-warn">
+      <strong>Stabilitätshinweis</strong>
+      Dieser explizite Term ist nur stabil wenn die CFL-Bedingung eingehalten wird: <code>|v|·dt/dx &lt; 1</code>. Bei zu großen Geschwindigkeiten ohne ausreichende Viskosität wird das v-Feld numerisch instabil. In der aktuellen Simulation wird stattdessen Semi-Lagrange für v verwendet (stabiler).
+    </div>
+  </section>
+
+  <!-- cfl_dt() -->
+  <section id="cfl">
+    <h2>cfl_dt(vx, vy)</h2>
+    <h3>Adaptiver Zeitschritt (CFL-Kriterium)</h3>
+    <p>Berechnet den maximal zulässigen Zeitschritt basierend auf der aktuellen maximalen Strömungsgeschwindigkeit.</p>
+
+    <h4>CFL-Bedingung</h4>
+    <p>Courant-Friedrichs-Lewy: Fluid darf pro Zeitschritt maximal eine Zelle weit fließen. Sonst überspringt die Advektion Gitterpunkte und wird instabil.</p>
+    <div class="formula">
+      dt &lt; dx / |v_max|<br>
+      <br>
+      dt_cfl = 0.5 · dx / |v_max|  <span class="comment">(Sicherheitsfaktor 0.5)</span>
+    </div>
+
+    <pre><span class="kw">def</span> <span class="fn">cfl_dt</span>(vx, vy):
+    v_max = np.sqrt(vx**<span class="num">2</span> + vy**<span class="num">2</span>).max()
+    <span class="kw">if</span> v_max > <span class="num">1e-6</span>:
+        <span class="kw">return</span> <span class="fn">min</span>(<span class="num">0.5</span> * DX / v_max, DT)
+    <span class="kw">return</span> DT  <span class="cm"># Fallback wenn v ≈ 0</span></pre>
+
+    <p>Das Ergebnis wird nach oben durch <code>DT</code> begrenzt - wenn die Strömung langsam ist wird nicht unnötig fein integriert. Die Simulationszeit <code>t_sim += dt</code> läuft damit variabler Schrittweite - sie verlangsamt sich wenn Strömungen stärker werden.</p>
+  </section>
+
+  <!-- pressure_solve() -->
+  <section id="pressure">
+    <h2>pressure_solve(vx, vy)</h2>
+    <h3>Helmholtz-Projektion / Poisson-Löser</h3>
+    <p>Berechnet das Druckfeld p das nötig ist um <code>∇·v = 0</code> zu erzwingen.</p>
+
+    <h4>Herleitung</h4>
+    <p>Nach Auftrieb, Viskosität und Advektion ist das Geschwindigkeitsfeld w im Allgemeinen nicht divergenzfrei. Helmholtz-Zerlegung:</p>
+    <div class="formula">
+      w = v + ∇p,  mit ∇·v = 0<br>
+      <br>
+      → v = w - ∇p  (divergenzfreier Anteil)<br>
+      <br>
+      Wende ∇· an: ∇·w = ∇·∇p = ∇²p<br>
+      <br>
+      → Poisson-Gleichung: ∇²p = ∇·w
+    </div>
+
+    <h4>Diskrete Divergenz</h4>
+    <pre>div[<span class="num">1</span>:<span class="num">-1</span>, <span class="num">1</span>:<span class="num">-1</span>] = (
+    (vx[<span class="num">1</span>:<span class="num">-1</span>, <span class="num">2</span>:] - vx[<span class="num">1</span>:<span class="num">-1</span>, <span class="num">0</span>:<span class="num">-2</span>]) / (<span class="num">2</span>*DX)
+  + (vy[<span class="num">2</span>:, <span class="num">1</span>:<span class="num">-1</span>] - vy[<span class="num">0</span>:<span class="num">-2</span>, <span class="num">1</span>:<span class="num">-1</span>]) / (<span class="num">2</span>*DX)
+)</pre>
+
+    <h4>Gauss-Seidel Iteration</h4>
+    <p>Die diskrete Poisson-Gleichung <code>∇²p = div</code> wird iterativ gelöst. Der diskrete Laplace für p umgestellt nach p[i,j]:</p>
+    <div class="formula">
+      p[i,j] = (p[i-1,j] + p[i+1,j] + p[i,j-1] + p[i,j+1] - dx²·div[i,j]) / 4
+    </div>
+    <p>Diese Formel wird <code>PRESSURE_ITER=200</code> mal angewendet. Jede Iteration verringert den Residualfehler - 200 Iterationen liefern ausreichende Konvergenz für ein 40x40 Gitter.</p>
+
+    <div class="box box-approx">
+      <strong>Konvergenz</strong>
+      Gauss-Seidel konvergiert für die Poisson-Gleichung garantiert, aber langsam (O(N²) Iterationen für exakte Lösung auf NxN Gitter). Für unsere Zwecke reichen 200 Iterationen. Schnellere Alternativen: Mehrgitterverfahren, FFT-basierte Löser.
+    </div>
+  </section>
+
+  <!-- subtract_gradient() -->
+  <section id="subtract">
+    <h2>subtract_gradient(vx, vy, p)</h2>
+    <h3>Druckkorrektur</h3>
+    <p>Subtrahiert den Druckgradienten vom schmutzigen Feld w - das Ergebnis ist divergenzfrei.</p>
+    <div class="formula">
+      v = w - ∇p<br>
+      <br>
+      vx -= ∂p/∂x = (p[i,j+1] - p[i,j-1]) / (2·dx)<br>
+      vy -= ∂p/∂y = (p[i+1,j] - p[i-1,j]) / (2·dx)
+    </div>
+    <pre>vx_new[<span class="num">1</span>:<span class="num">-1</span>, <span class="num">1</span>:<span class="num">-1</span>] -= (p[<span class="num">1</span>:<span class="num">-1</span>, <span class="num">2</span>:] - p[<span class="num">1</span>:<span class="num">-1</span>, <span class="num">0</span>:<span class="num">-2</span>]) / (<span class="num">2</span>*DX)
+vy_new[<span class="num">1</span>:<span class="num">-1</span>, <span class="num">1</span>:<span class="num">-1</span>] -= (p[<span class="num">2</span>:, <span class="num">1</span>:<span class="num">-1</span>] - p[<span class="num">0</span>:<span class="num">-2</span>, <span class="num">1</span>:<span class="num">-1</span>]) / (<span class="num">2</span>*DX)</pre>
+    <p>Nur innere Zellen werden korrigiert. Die Randbedingungen für v werden separat in <code>step()</code> gesetzt, vor dem Aufruf dieser Funktion.</p>
+  </section>
+
+  <!-- step() -->
+  <section id="step">
+    <h2>step(T, vx, vy, p)</h2>
+    <h3>Ein Simulationsschritt</h3>
+    <p>Integriert das System um einen adaptiven Zeitschritt dt vorwärts. Reihenfolge der Operationen ist physikalisch begründet:</p>
+
+    <ol class="steps">
+      <li>
+        <strong>CFL-Zeitschritt berechnen</strong><br>
+        <code>dt = cfl_dt(vx, vy)</code> - passt dt an aktuelle Maximalgeschwindigkeit an.
+      </li>
+      <li>
+        <strong>Auftrieb</strong><br>
+        Boussinesq-Term: warme Zellen bekommen Aufwärtsimpuls.
+        <div class="formula">vy -= β·(T - T_mean)·dt</div>
+      </li>
+      <li>
+        <strong>Viskosität</strong><br>
+        Diffusion von vx und vy - dämpft Geschwindigkeitsgradienten.
+      </li>
+      <li>
+        <strong>Advektion v</strong><br>
+        Semi-Lagrange: Strömung transportiert sich selbst. Stabil, leicht diffusiv.
+      </li>
+      <li>
+        <strong>Free-slip Randbedingungen für v</strong><br>
+        Vor der Druckkorrektur gesetzt damit p konsistent berechnet wird.<br>
+        Normalkomponente = 0 (kein Durchfluss), Tangentialkomponente frei (kein Wandreiben).
+      </li>
+      <li>
+        <strong>Druckkorrektur</strong><br>
+        <code>pressure_solve</code> → <code>subtract_gradient</code>. Erzwingt <code>∇·v = 0</code>.
+      </li>
+      <li>
+        <strong>Advektion T</strong><br>
+        Semi-Lagrange mit dem nun divergenzfreien v-Feld.
+      </li>
+      <li>
+        <strong>Diffusion T</strong><br>
+        Wärmeleitung zwischen Nachbarzellen.
+      </li>
+      <li>
+        <strong>Randbedingungen T</strong><br>
+        Oben/unten: T=0 (Wärmesenke). Links/rechts: Neumann (kein Fluss).
+      </li>
+      <li>
+        <strong>Hotspot dauerhaft</strong><br>
+        T an der Hotspot-Zelle auf 80 fixiert - dauerhafter Energieeintrag.
+      </li>
+    </ol>
+
+    <div class="box box-warn">
+      <strong>Reihenfolge der Randbedingungen</strong>
+      Free-slip für v muss VOR pressure_solve gesetzt werden. Wird es danach gesetzt, bricht subtract_gradient die Divergenzfreiheit am Rand wieder auf - das Fluid "leckt" durch die Wand.
+    </div>
+  </section>
+
+  <!-- WebSocket -->
+  <section id="websocket">
+    <h2>WebSocket / handler()</h2>
+    <h3>Kommunikation mit dem Browser</h3>
+    <p>Pro Simulationsschritt sendet der Server ein JSON-Objekt:</p>
+    <pre>{
+  <span class="str">"t"</span>:      <span class="num">12.4</span>,        <span class="cm"># Simulationszeit in Sekunden</span>
+  <span class="str">"dt"</span>:     <span class="num">0.0812</span>,     <span class="cm"># aktueller adaptiver Zeitschritt</span>
+  <span class="str">"grid"</span>:   [[...]],    <span class="cm"># NxN Temperaturwerte</span>
+  <span class="str">"arrows"</span>: [[i,j,vx,vy], ...]  <span class="cm"># ausgedünntes Vektorfeld</span>
+}</pre>
+    <p>Das Vektorfeld wird mit <code>stride=4</code> ausgedünnt - jede vierte Zelle. Reduziert die Datenmenge von N² auf ~(N/4)² Einträge ohne visuelle Information zu verlieren.</p>
+    <p>Der Realzeitabstand zwischen Schritten ist <code>STEP_INTERVAL=0.05s</code> (20 fps), unabhängig von <code>dt</code>. Simulationszeit und Realzeit sind damit entkoppelt.</p>
+  </section>
+
+  <!-- Parameter -->
+  <section id="parameter">
+    <h2>Parameter</h2>
+    <table>
+      <tr><th>Name</th><th>Wert</th><th>Bedeutung</th></tr>
+      <tr><td>GRID_N</td><td>40</td><td>Gittergröße in jede Richtung (40×40 Zellen)</td></tr>
+      <tr><td>ALPHA</td><td>0.1</td><td>Thermische Diffusivität - Geschwindigkeit der Wärmeleitung</td></tr>
+      <tr><td>DT</td><td>0.1</td><td>Maximaler Zeitschritt - CFL kann ihn verkleinern</td></tr>
+      <tr><td>DX</td><td>1.0</td><td>Zellgröße (dimensionslos)</td></tr>
+      <tr><td>BETA</td><td>0.3</td><td>Thermischer Ausdehnungskoeffizient - Stärke des Auftriebs</td></tr>
+      <tr><td>NU</td><td>0.02</td><td>Kinematische Viskosität - dämpft Geschwindigkeitsgradienten</td></tr>
+      <tr><td>PRESSURE_ITER</td><td>200</td><td>Gauss-Seidel Iterationen pro Schritt für Druckkorrektur</td></tr>
+      <tr><td>STEP_INTERVAL</td><td>0.05</td><td>Realzeit zwischen Schritten in Sekunden (20 fps)</td></tr>
+    </table>
+  </section>
+
+  <!-- Stabilität -->
+  <section id="stabilitaet">
+    <h2>Stabilitätsbedingungen</h2>
+
+    <h3>Diffusion (von Neumann)</h3>
+    <div class="formula">
+      dt &lt; dx² / (4·coeff)  <span class="comment">(2D)</span><br>
+      <br>
+      für ALPHA=0.1: dt &lt; 2.5  ✓<br>
+      für NU=0.02:   dt &lt; 12.5 ✓
+    </div>
+
+    <h3>Advektion (CFL)</h3>
+    <div class="formula">
+      dt &lt; dx / |v_max|<br>
+      <br>
+      → wird durch cfl_dt() automatisch eingehalten
+    </div>
+
+    <h3>Auftrieb</h3>
+    <div class="formula">
+      dt &lt; 1 / (β · ΔT_max)<br>
+      <br>
+      für BETA=0.3, ΔT=80: dt &lt; 0.042<br>
+      <span class="comment">→ bindend! CFL liefert typisch dt ≈ 0.05-0.1</span>
+    </div>
+
+    <div class="box box-phys">
+      <strong>Praktische Beobachtung</strong>
+      Der Auftriebsterm ist der kritischste. Bei BETA &gt; 0.5 und DT=0.1 beginnt die Simulation zu überschwingen. Die CFL-Bedingung schützt die Advektion, aber nicht den expliziten Auftriebsterm - dieser ist immer mit dem globalen DT diskretisiert.
+    </div>
+  </section>
+
+</main>
+</div>
+</body>
+</html>
