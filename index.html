@@ -182,7 +182,7 @@
 
       for (let i = 0; i < NY; i++) {
         for (let j = 0; j < NX; j++) {
-          const t = Math.max(0, Math.min(1, grid[i][j] / 80));
+          const t = Math.max(0, Math.min(1, grid[i][j]));
           const [r, g, b] = tempToRGB(t);
           const x0 = Math.round(j * cellW), y0 = Math.round(i * cellH);
           const x1 = Math.round((j + 1) * cellW), y1 = Math.round((i + 1) * cellH);
