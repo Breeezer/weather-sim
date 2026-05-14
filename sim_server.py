@@ -4,7 +4,7 @@ import numpy as np
 import websockets
 
 # --- Parameter ---
-GRID_N        = 100
+GRID_N        = 50
 ALPHA         = 0.1    # thermische Diffusivität
 DT            = 0.1    # Zeitschritt
 DX            = 1.0    # Zellgröße
