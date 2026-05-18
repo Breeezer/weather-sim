@@ -162,6 +162,10 @@
       <span>Strömung</span>
     </div>
     <label class="leg-item" style="cursor:pointer;user-select:none;">
+      <input type="checkbox" id="heat-toggle" checked style="margin-right:6px;accent-color:#888;">
+      <span>Temperaturfeld</span>
+    </label>
+    <label class="leg-item" style="cursor:pointer;user-select:none;">
       <input type="checkbox" id="bg-toggle" checked style="margin-right:6px;accent-color:#888;">
       <span>Hintergrundprofil</span>
     </label>
@@ -313,28 +317,29 @@
         const msg = JSON.parse(e.data);
         const NY = msg.ny, NX = msg.nx;
 
-        // Heatmap-Werte: immer T_abs = Tp + T_BG, durch dieselbe Skala
-        // Bei BG=aus wird Helligkeit zusätzlich über |Tp| maskiert,
-        // damit Wärmequellen ihre Farbe behalten, ruhige Bereiche aber
-        // schwarz werden.
-        const showBg = document.getElementById('bg-toggle').checked;
-        const Tp_threshold = 5.0;   // |Tp| ab dem voll sichtbar
-        const grid = new Array(NY);
-        const alpha = new Array(NY);
-        for (let i = 0; i < NY; i++) {
-          const row_t = new Array(NX);
-          const row_a = new Array(NX);
-          for (let j = 0; j < NX; j++) {
-            row_t[j] = (msg.Tp[i][j] + msg.T_BG[i]) / msg.T_norm;
-            row_a[j] = showBg
-              ? 1.0
-              : Math.min(1, Math.abs(msg.Tp[i][j]) / Tp_threshold);
+        const showHeat = document.getElementById('heat-toggle').checked;
+        if (showHeat) {
+          const showBg = document.getElementById('bg-toggle').checked;
+          const Tp_threshold = 5.0;
+          const grid = new Array(NY);
+          const alpha = new Array(NY);
+          for (let i = 0; i < NY; i++) {
+            const row_t = new Array(NX);
+            const row_a = new Array(NX);
+            for (let j = 0; j < NX; j++) {
+              row_t[j] = (msg.Tp[i][j] + msg.T_BG[i]) / msg.T_norm;
+              row_a[j] = showBg
+                ? 1.0
+                : Math.min(1, Math.abs(msg.Tp[i][j]) / Tp_threshold);
+            }
+            grid[i] = row_t;
+            alpha[i] = row_a;
           }
-          grid[i] = row_t;
-          alpha[i] = row_a;
+          drawHeatmap(grid, alpha, NY, NX);
+        } else {
+          hCtx.clearRect(0, 0, cHeat.width, cHeat.height);
         }
 
-        drawHeatmap(grid, alpha, NY, NX);
         drawClouds(msg.clouds, NY, NX);
         drawArrows(msg.arrows, NY, NX);
 

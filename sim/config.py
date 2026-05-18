@@ -7,8 +7,8 @@ Tropopause) realistisch erscheint.
 """
 
 # --- Gitter ---
-NY = 80              # Vertikale Zellen
-NX = 160             # Horizontale Zellen (Seitenverhältnis 2:1)
+NY = 320             # Vertikale Zellen
+NX = 640             # Horizontale Zellen (Seitenverhältnis 2:1)
 DX = 1.0             # Zellgröße
 
 # --- Zeitschritt ---
