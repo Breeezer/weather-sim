@@ -44,18 +44,40 @@
       color: #b03030;
     }
 
+    #outer-wrap {
+      position: relative;
+      padding-left: 44px;
+    }
+
+    #height-axis {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 40px;
+      height: 850px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 8px;
+      color: #2a3848;
+      text-align: right;
+      padding-right: 6px;
+      padding-top: 2px;
+      padding-bottom: 2px;
+    }
+
     #wrap {
       position: relative;
-      width: 1200px;
-      height: 600px;
+      width: 1700px;
+      height: 850px;
     }
 
     #wrap canvas {
       position: absolute;
       top: 0;
       left: 0;
-      width: 1200px;
-      height: 600px;
+      width: 1700px;
+      height: 850px;
     }
 
     #c-heat {
@@ -65,7 +87,7 @@
 
     #c-clouds {
       z-index: 2;
-      filter: blur(3px); 
+      filter: blur(4px);
     }
 
     #c-arrows {
@@ -107,10 +129,21 @@
   <h1>Atmosphärische Konvektion</h1>
   <div id="status">Verbinde...</div>
 
-  <div id="wrap">
-    <canvas id="c-heat" width="1200" height="600"></canvas>
-    <canvas id="c-clouds" width="1200" height="600"></canvas>
-    <canvas id="c-arrows" width="1200" height="600"></canvas>
+  <div id="outer-wrap">
+    <div id="height-axis">
+      <span>oben</span>
+      <span></span>
+      <span></span>
+      <span></span>
+      <span></span>
+      <span></span>
+      <span>unten</span>
+    </div>
+    <div id="wrap">
+      <canvas id="c-heat" width="1700" height="850"></canvas>
+      <canvas id="c-clouds" width="1700" height="850"></canvas>
+      <canvas id="c-arrows" width="1700" height="850"></canvas>
+    </div>
   </div>
 
   <div id="info">-</div>
@@ -118,16 +151,20 @@
   <div id="legend">
     <div class="leg-item">
       <canvas class="leg-swatch" id="leg-temp" width="24" height="6"></canvas>
-      <span>Temperatur</span>
+      <span>Temperatur kalt → warm</span>
     </div>
     <div class="leg-item">
-      <div class="leg-swatch" style="background: rgba(220,235,255,0.8);"></div>
+      <div class="leg-swatch" style="background: rgba(200,220,255,0.7);"></div>
       <span>Wolken</span>
     </div>
     <div class="leg-item">
       <div class="leg-swatch" style="background: rgba(255,255,255,0.3);"></div>
       <span>Strömung</span>
     </div>
+    <label class="leg-item" style="cursor:pointer;user-select:none;">
+      <input type="checkbox" id="bg-toggle" checked style="margin-right:6px;accent-color:#888;">
+      <span>Hintergrundprofil</span>
+    </label>
   </div>
 
   <script>
@@ -143,13 +180,13 @@
     function tempToRGB(t) {
       t = Math.max(0, Math.min(1, t));
       const stops = [
-        [0.00, [6, 10, 20]],
-        [0.12, [20, 20, 60]],
-        [0.28, [80, 15, 60]],
-        [0.45, [180, 50, 10]],
-        [0.65, [230, 130, 5]],
-        [0.82, [248, 210, 60]],
-        [1.00, [255, 252, 230]],
+        [0.00, [4, 6, 16]],
+        [0.10, [15, 15, 50]],
+        [0.25, [60, 10, 50]],
+        [0.42, [160, 40, 10]],
+        [0.62, [220, 110, 5]],
+        [0.80, [240, 180, 20]],
+        [1.00, [245, 210, 40]],
       ];
       let i = 0;
       while (i < stops.length - 2 && t > stops[i + 1][0]) i++;
@@ -174,16 +211,19 @@
     }
     drawLegend();
 
-    function drawHeatmap(grid, NY, NX) {
+    function drawHeatmap(grid, alpha, NY, NX) {
       const W = cHeat.width, H = cHeat.height;
       const cellW = W / NX, cellH = H / NY;
       const imgData = hCtx.createImageData(W, H);
       const d = imgData.data;
-
       for (let i = 0; i < NY; i++) {
         for (let j = 0; j < NX; j++) {
-          const t = Math.max(0, Math.min(1, grid[i][j]));
-          const [r, g, b] = tempToRGB(t);
+          const a = alpha[i][j];
+          let [r, g, b] = tempToRGB(grid[i][j]);
+          // Helligkeit nach Maske modulieren (Farbton bleibt gleich)
+          r = Math.round(r * a);
+          g = Math.round(g * a);
+          b = Math.round(b * a);
           const x0 = Math.round(j * cellW), y0 = Math.round(i * cellH);
           const x1 = Math.round((j + 1) * cellW), y1 = Math.round((i + 1) * cellH);
           for (let py = y0; py < y1; py++)
@@ -198,25 +238,25 @@
 
     function drawClouds(clouds, NY, NX) {
       const W = cClouds.width, H = cClouds.height;
+      const cellW = W / NX, cellH = H / NY;
       clCtx.clearRect(0, 0, W, H);
 
       let cMax = 0;
       for (let i = 0; i < NY; i++)
         for (let j = 0; j < NX; j++)
           if (clouds[i][j] > cMax) cMax = clouds[i][j];
-
-      if (cMax < 1e-6) return;
-
-      const cellW = W / NX;
-      const cellH = H / NY;
+      if (cMax < 1e-8) return;
 
       for (let i = 0; i < NY; i++) {
         for (let j = 0; j < NX; j++) {
           const v = clouds[i][j] / cMax;
           if (v < 0.05) continue;
-          const alpha = Math.min(v * 0.9, 0.92);
+          const alpha = Math.min(v * 1.2, 0.95);
           clCtx.fillStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
-          clCtx.fillRect(j * cellW, i * cellH, cellW + 1, cellH + 1);
+          clCtx.fillRect(
+            Math.round(j * cellW), Math.round(i * cellH),
+            Math.ceil(cellW), Math.ceil(cellH)
+          );
         }
       }
     }
@@ -233,22 +273,18 @@
       }
       if (vMax < 0.001) return;
 
-      const maxLen = Math.min(cellW, cellH) * 1.8;
+      const maxLen = Math.min(cellW, cellH) * 2.2;
 
       for (const [i, j, vx, vy] of arrows) {
         const mag = Math.sqrt(vx * vx + vy * vy);
         if (mag < 0.03 * vMax) continue;
-
-        const cx = (j + 0.5) * cellW;
-        const cy = (i + 0.5) * cellH;
+        const cx = (j + 0.5) * cellW, cy = (i + 0.5) * cellH;
         const len = (mag / vMax) * maxLen;
-        const dx = (vx / mag) * len;
-        const dy = (vy / mag) * len;
-        const alpha = 0.15 + 0.45 * (mag / vMax);
+        const dx = (vx / mag) * len, dy = (vy / mag) * len;
+        const alpha = 0.15 + 0.4 * (mag / vMax);
 
         aCtx.strokeStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
         aCtx.lineWidth = 0.7;
-
         aCtx.beginPath();
         aCtx.moveTo(cx - dx * 0.5, cy - dy * 0.5);
         aCtx.lineTo(cx + dx * 0.5, cy + dy * 0.5);
@@ -258,11 +294,9 @@
         const angle = Math.atan2(dy, dx);
         aCtx.beginPath();
         aCtx.moveTo(cx + dx * 0.5, cy + dy * 0.5);
-        aCtx.lineTo(cx + dx * 0.5 + headLen * Math.cos(angle + 2.5),
-          cy + dy * 0.5 + headLen * Math.sin(angle + 2.5));
+        aCtx.lineTo(cx + dx * 0.5 + headLen * Math.cos(angle + 2.5), cy + dy * 0.5 + headLen * Math.sin(angle + 2.5));
         aCtx.moveTo(cx + dx * 0.5, cy + dy * 0.5);
-        aCtx.lineTo(cx + dx * 0.5 + headLen * Math.cos(angle - 2.5),
-          cy + dy * 0.5 + headLen * Math.sin(angle - 2.5));
+        aCtx.lineTo(cx + dx * 0.5 + headLen * Math.cos(angle - 2.5), cy + dy * 0.5 + headLen * Math.sin(angle - 2.5));
         aCtx.stroke();
       }
     }
@@ -276,23 +310,39 @@
       };
 
       ws.onmessage = (e) => {
-        window._lastMsg = JSON.parse(e.data);  // global speichern
         const msg = JSON.parse(e.data);
-
         const NY = msg.ny, NX = msg.nx;
 
-        drawHeatmap(msg.grid, NY, NX);
+        // Heatmap-Werte: immer T_abs = Tp + T_BG, durch dieselbe Skala
+        // Bei BG=aus wird Helligkeit zusätzlich über |Tp| maskiert,
+        // damit Wärmequellen ihre Farbe behalten, ruhige Bereiche aber
+        // schwarz werden.
+        const showBg = document.getElementById('bg-toggle').checked;
+        const Tp_threshold = 5.0;   // |Tp| ab dem voll sichtbar
+        const grid = new Array(NY);
+        const alpha = new Array(NY);
+        for (let i = 0; i < NY; i++) {
+          const row_t = new Array(NX);
+          const row_a = new Array(NX);
+          for (let j = 0; j < NX; j++) {
+            row_t[j] = (msg.Tp[i][j] + msg.T_BG[i]) / msg.T_norm;
+            row_a[j] = showBg
+              ? 1.0
+              : Math.min(1, Math.abs(msg.Tp[i][j]) / Tp_threshold);
+          }
+          grid[i] = row_t;
+          alpha[i] = row_a;
+        }
+
+        drawHeatmap(grid, alpha, NY, NX);
         drawClouds(msg.clouds, NY, NX);
         drawArrows(msg.arrows, NY, NX);
 
-        let tMax = 0, cloudMax = 0, cloudSum = 0;
-        for (const row of msg.grid) for (const v of row) if (v > tMax) tMax = v;
-        for (const row of msg.clouds) for (const v of row) {
-          cloudSum += v;
-          if (v > cloudMax) cloudMax = v;
-        }
+        let cMax = 0, cSum = 0;
+        for (const row of msg.clouds)
+          for (const v of row) { cSum += v; if (v > cMax) cMax = v; }
 
-        info.textContent = `t=${msg.t.toFixed(1)}s  dt=${msg.dt}  T_max=${tMax.toFixed(1)}  c_max=${cloudMax.toFixed(4)}  c_sum=${cloudSum.toFixed(2)}`;
+        info.textContent = `t=${msg.t.toFixed(1)}s  dt=${msg.dt}  c_max=${cMax.toFixed(4)}  c_sum=${cSum.toFixed(2)}`;
       };
 
       ws.onclose = () => {

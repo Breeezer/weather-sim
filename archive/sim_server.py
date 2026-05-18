@@ -19,21 +19,32 @@ STEP_INTERVAL = 0.0001
 Q_BASE = 1
 Q_SAT_BASE = 0.5
 LATENT_HEAT = 1.5
+GAMMA_ADIAB = 0.1  # pro Zelle, dimensionslos
 
 # Boden
 T_BODEN_MEAN = 60.0
 T_BODEN_AMP  = 35.0
 
-# Höhenprofil
-T_TOP    = 10.0
-H_TOTAL  = 15000
-H_TROPO  = 11000
+T_TOP     = 10.0
+H_TOTAL   = 15000
+H_TROPO   = 11000
 TROPO_IDX = int(NY * (1 - H_TROPO / H_TOTAL))
+T_STRAT   = T_TOP + 15.0
 
-# Statisches Hintergrundprofil - wird NIE verändert
 T_BG = np.zeros(NY)
-T_BG[TROPO_IDX:] = np.linspace(T_TOP, T_BODEN_MEAN * 0.85, NY - TROPO_IDX)
-T_BG[:TROPO_IDX] = np.linspace(T_TOP + 15.0, T_TOP, TROPO_IDX)
+for i in range(NY):
+    # Höhe dieser Zelle in Metern (0=unten, H_TOTAL=oben)
+    h = H_TOTAL * (NY - 1 - i) / (NY - 1)
+    if h <= H_TROPO:
+        # Troposphäre: linear von T_BODEN_MEAN*0.85 unten bis T_TOP bei Tropopause
+        t = h / H_TROPO
+        T_BG[i] = T_BODEN_MEAN * 0.85 * (1 - t) + T_TOP * t
+    else:
+        # Stratosphäre: smooth von T_TOP bis T_STRAT
+        t = (h - H_TROPO) / (H_TOTAL - H_TROPO)
+        # Kubische Interpolation - kein Knick
+        t_smooth = t * t * (3 - 2 * t)
+        T_BG[i] = T_TOP + t_smooth * (T_STRAT - T_TOP)
 
 # --- Zufälliges Bodenprofil ---
 def make_boden(seed=42):
@@ -143,7 +154,7 @@ def subtract_gradient(vx, vy, p):
 # --- Kondensation (basiert auf T_absolut = T' + T_BG) ---
 def condense(Tp, q, c):
     T_abs = Tp + T_BG[:, np.newaxis]
-    q_sat = Q_SAT_BASE * np.exp(-3.0 * (1 - T_BG[:, np.newaxis] / T_BODEN_MEAN))
+    q_sat = Q_SAT_BASE * np.exp(-5.0 * (1 - T_BG[:, np.newaxis] / T_BODEN_MEAN))
     q_sat = np.clip(q_sat, 0, 1)
     excess = np.maximum(q - q_sat, 0)
     # Latente Wärme geht in T' (Anomalie)
@@ -182,6 +193,10 @@ def step(Tp, vx, vy, p, q, c, boden):
     Tp = advect(Tp, vx, vy, dt)
     q  = advect(q,  vx, vy, dt)
 
+    # 6b. Adiabatische Abkühlung beim Aufstieg
+    # vy negativ = aufsteigend, Luft kühlt ab
+    Tp += GAMMA_ADIAB * vy * dt  # vy negativ -> Tp nimmt ab beim Aufstieg
+
     # 7. Diffusion T'
     Tp = diffuse(Tp, ALPHA, dt)
 
@@ -203,7 +218,7 @@ def step(Tp, vx, vy, p, q, c, boden):
     # 12. Bodenrandbedingungen
     Tp[-1, :] = boden - T_BG[-1]  # T' am Boden
     q_sat_boden = Q_SAT_BASE * boden / T_BODEN_MEAN
-    q[-1, :]  = np.clip(q_sat_boden * 0.6, 0, 1)
+    q[-1, :]  = np.clip(q_sat_boden * 0.3, 0, 1)
     c[-1, :]  = 0.0
 
     # 13. Begrenzen
