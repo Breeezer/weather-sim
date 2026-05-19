@@ -49,17 +49,17 @@ def advect(F, vx, vy, dt):
     return _advect_kernel(F, vx, vy, dt, cfg.DX, cfg.NY, cfg.NX)
 
 
-@numba.njit(cache=True)
+@numba.njit(cache=True, parallel=True)
 def _advect_kernel(F, vx, vy, dt, DX, NY, NX):
     """
     Numba-Kernel: pro Gitterpunkt rückwärts verfolgen und bilinear
-    interpolieren.
+    interpolieren. Parallelisiert über i - jede Zelle ist unabhängig.
     """
     out = np.empty_like(F)
     NY_max = NY - 1.001
     NX_max = NX - 1.001
 
-    for i in range(NY):
+    for i in numba.prange(NY):
         for j in range(NX):
             # Quellposition (kontinuierliche Gitterkoordinaten)
             sr = i - dt * vy[i, j] / DX

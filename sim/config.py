@@ -27,7 +27,7 @@ LAMBDA_RAD  = 0.008  # Strahlungsabkühlungsrate
 GAMMA_ADIAB = 0.2    # Adiabatische Abkühlung pro Aufstiegsgeschwindigkeit
 
 # --- Druckprojektion ---
-PRESSURE_ITERATIONS = 200    # Gauss-Seidel-Iterationen pro Schritt
+PRESSURE_ITERATIONS = 100    # Gauss-Seidel-Iterationen pro Schritt
 
 # --- Atmosphärisches Hintergrundprofil ---
 H_TOTAL        = 15000   # Domänenhöhe in m

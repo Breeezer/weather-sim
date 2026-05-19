@@ -72,23 +72,23 @@ def _divergence(vx, vy):
     return div
 
 
-@numba.njit(cache=True)
+@numba.njit(cache=True, parallel=True)
 def _poisson_kernel(div, iterations, DX, NY, NX):
     """
-    Numba-Kernel: Jacobi-Iteration für die Poisson-Gleichung.
+    Numba-Kernel: Jacobi-Iteration für die Poisson-Gleichung,
+    parallelisiert über die äußere Schleife.
 
-    Verwendet zwei Buffer (p, p_new), damit die Updates nicht innerhalb
-    derselben Iteration sichtbar werden (Jacobi-Semantik wie das
-    ursprüngliche NumPy-Verfahren). Die Doppelschleife wird zu
-    Maschinencode kompiliert - typisch 10-50x schneller als NumPy-Slicing.
+    Zwei Buffer (p, p_new) garantieren Jacobi-Semantik: alle Updates
+    einer Iteration sehen nur den Stand der vorherigen Iteration.
+    Damit kann die i-Schleife problemlos parallelisiert werden.
     """
     p     = np.zeros((NY, NX))
     p_new = np.zeros((NY, NX))
     dx2   = DX * DX
 
     for _ in range(iterations):
-        # Innenpunkte
-        for i in range(1, NY - 1):
+        # Innenpunkte - parallelisiert über i
+        for i in numba.prange(1, NY - 1):
             for j in range(1, NX - 1):
                 p_new[i, j] = (
                     p[i-1, j] + p[i+1, j]
@@ -96,17 +96,16 @@ def _poisson_kernel(div, iterations, DX, NY, NX):
                     - dx2 * div[i, j]
                 ) / 4.0
 
-        # Neumann oben/unten
+        # Randbedingungen (klein, sequentiell)
         for j in range(NX):
             p_new[0, j]    = p_new[1, j]
             p_new[NY-1, j] = p_new[NY-2, j]
-        # Periodisch links/rechts
         for i in range(NY):
             p_new[i, 0]    = p_new[i, NX-2]
             p_new[i, NX-1] = p_new[i, 1]
 
-        # Buffer-Tausch via Kopie (Numba unterstützt kein Pointer-Swap)
-        for i in range(NY):
+        # Buffer-Tausch via parallele Kopie
+        for i in numba.prange(NY):
             for j in range(NX):
                 p[i, j] = p_new[i, j]
 

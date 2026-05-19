@@ -9,8 +9,11 @@ mittelwert wachsen, Werte darüber sinken. Das System tendiert zum
 lokalen Gleichgewicht.
 
 Stabilitätsbedingung (explizites Euler): dt < dx² / (4·D) in 2D.
+
+Der Kern ist in Numba parallelisiert.
 """
 
+import numba
 import numpy as np
 
 from . import config as cfg
@@ -24,29 +27,44 @@ def diffuse(F, D, dt):
 
     Randbedingungen:
         oben/unten:    Neumann (Kopie vom Innennachbarn → kein Fluss)
-        links/rechts:  periodisch (Kopie der gegenüberliegenden Seite)
+        links/rechts:  periodisch
 
     Args:
-        F: Eingabefeld (NY, NX)
-        D: Diffusionskoeffizient
+        F:  Eingabefeld (NY, NX)
+        D:  Diffusionskoeffizient
         dt: Zeitschritt
 
     Returns:
         Neues Feld nach einem Diffusionsschritt
     """
-    F_new = F.copy()
+    return _diffuse_kernel(F, D, dt, cfg.DX, cfg.NY, cfg.NX)
 
-    # Innenpunkte: diskreter Laplace-Operator
-    F_new[1:-1, 1:-1] = F[1:-1, 1:-1] + D * dt / cfg.DX**2 * (
-        F[0:-2, 1:-1] + F[2:, 1:-1]      # oberer und unterer Nachbar
-        + F[1:-1, 0:-2] + F[1:-1, 2:]    # linker und rechter Nachbar
-        - 4 * F[1:-1, 1:-1]
-    )
 
-    # Randbedingungen
-    F_new[0, :]  = F_new[1, :]
-    F_new[-1, :] = F_new[-2, :]
-    F_new[:, 0]  = F_new[:, -2]
-    F_new[:, -1] = F_new[:, 1]
+@numba.njit(cache=True, parallel=True)
+def _diffuse_kernel(F, D, dt, DX, NY, NX):
+    """
+    Numba-Kernel: 2D-Laplace-Operator als Fünf-Punkt-Stern,
+    parallelisiert über die äußere Schleife.
+    """
+    out   = F.copy()
+    coeff = D * dt / (DX * DX)
 
-    return F_new
+    # Innenpunkte
+    for i in numba.prange(1, NY - 1):
+        for j in range(1, NX - 1):
+            out[i, j] = F[i, j] + coeff * (
+                F[i-1, j] + F[i+1, j]
+                + F[i, j-1] + F[i, j+1]
+                - 4.0 * F[i, j]
+            )
+
+    # Neumann oben/unten
+    for j in range(NX):
+        out[0, j]    = out[1, j]
+        out[NY-1, j] = out[NY-2, j]
+    # Periodisch links/rechts
+    for i in range(NY):
+        out[i, 0]    = out[i, NX-2]
+        out[i, NX-1] = out[i, 1]
+
+    return out
